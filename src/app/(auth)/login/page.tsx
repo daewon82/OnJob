@@ -18,6 +18,7 @@ export default function LoginPage() {
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [signupSuccess, setSignupSuccess] = useState(false)
 
   // 로그인 폼
   const [loginEmail, setLoginEmail] = useState('')
@@ -66,7 +67,7 @@ export default function LoginPage() {
       return
     }
 
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: signupEmail,
       password: signupPassword,
       options: {
@@ -84,8 +85,16 @@ export default function LoginPage() {
       return
     }
 
-    router.push('/')
-    router.refresh()
+    // 세션이 바로 생성된 경우 (이메일 인증 비활성화) → 바로 홈으로
+    if (data.session) {
+      router.push('/')
+      router.refresh()
+      return
+    }
+
+    // 이메일 인증 필요한 경우 → 안내 메시지 표시
+    setSignupSuccess(true)
+    setLoading(false)
   }
 
   return (
@@ -188,6 +197,16 @@ export default function LoginPage() {
             <TabsContent value="signup">
               <form onSubmit={handleSignup}>
                 <CardContent className="space-y-4 pt-4">
+                  {signupSuccess ? (
+                    <Alert className="border-green-500 bg-green-50 text-green-800">
+                      <AlertDescription className="text-center space-y-1">
+                        <p className="font-semibold">📧 이메일을 확인해주세요!</p>
+                        <p className="text-sm">{signupEmail}로 인증 링크를 보내드렸어요.</p>
+                        <p className="text-xs text-green-600">메일함에서 링크를 클릭하면 로그인됩니다.</p>
+                      </AlertDescription>
+                    </Alert>
+                  ) : (
+                  <>
                   {error && (
                     <Alert variant="destructive">
                       <AlertCircle className="h-4 w-4" />
@@ -254,6 +273,8 @@ export default function LoginPage() {
                   <CardDescription className="text-center text-xs">
                     가입 시 서비스 이용약관 및 개인정보 처리방침에 동의합니다
                   </CardDescription>
+                  </>
+                  )}
                 </CardContent>
               </form>
             </TabsContent>
