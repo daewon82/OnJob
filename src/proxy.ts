@@ -4,7 +4,21 @@ import { NextResponse, type NextRequest } from 'next/server'
 // 인증 불필요 경로
 const PUBLIC_PATHS = ['/login', '/api/auth']
 
+// 정적 파일 경로 (인증 체크 제외)
+const STATIC_PREFIXES = ['/_next/', '/favicon.ico']
+const STATIC_EXTENSIONS = /\.(css|js|svg|png|jpg|jpeg|gif|webp|woff|woff2|ttf|otf|ico|json|map)$/
+
 export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl
+
+  // 정적 파일은 즉시 통과
+  if (
+    STATIC_PREFIXES.some((p) => pathname.startsWith(p)) ||
+    STATIC_EXTENSIONS.test(pathname)
+  ) {
+    return NextResponse.next({ request })
+  }
+
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -32,7 +46,6 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const { pathname } = request.nextUrl
   const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p))
 
   // 비인증 사용자 → 로그인 페이지로
@@ -49,7 +62,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const proxyConfig = {
-  matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
-  ],
+  // 모든 경로에서 실행 (내부 코드에서 정적 파일 필터링)
+  matcher: ['/(.*)',],
 }
